@@ -346,7 +346,7 @@ const KIND = {
 };
 const countKind = (trace, k) => trace.filter(e => e.kind === k).length || '';
 
-const FUNNEL = '<svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13l-5 6.2v4.6l-3 1.4V8.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+const FOCUS = '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2.4" fill="currentColor"/></svg>';
 
 function renderFilters() {
   const box = $('#filters');
@@ -360,7 +360,7 @@ function renderFilters() {
     const cls = ['pill', on ? 'on' : 'off', solo === k ? 'solo' : '', !n ? 'zero' : ''].join(' ');
     const stateLabel = solo === k ? 'showing only' : on ? 'shown' : 'hidden';
     return `<span class="${cls}" style="--c:${v.color}">
-      <button class="tog" data-k="${k}" aria-pressed="${on}" title="${v.label}: ${stateLabel}${solo ? ' (click to show only this)' : ' (click to toggle)'}"><span class="ind" aria-hidden="true"></span>${v.label}${n ? ` <span class="cnt">${n}</span>` : ''}</button><button class="only" data-only="${k}" ${!n && solo !== k ? 'disabled' : ''} aria-pressed="${solo === k}" title="${solo === k ? 'Exit: show all types again' : `Show only ${v.label}`}" aria-label="${solo === k ? 'Show all types again' : `Show only ${v.label}`}">${solo === k ? '✕' : FUNNEL}</button>
+      <button class="tog" data-k="${k}" aria-pressed="${on}" title="${v.label}: ${stateLabel}${solo ? ' (click to show only this)' : ' (click to toggle)'}"><span class="ind" aria-hidden="true"></span>${v.label}${n ? ` <span class="cnt">${n}</span>` : ''}</button><button class="only" data-only="${k}" ${!n && solo !== k ? 'disabled' : ''} aria-pressed="${solo === k}" title="${solo === k ? 'Exit: show all types again' : `Focus: show only ${v.label}`}" aria-label="${solo === k ? 'Show all types again' : `Show only ${v.label}`}">${solo === k ? '✕' : FOCUS}</button>
     </span>`;
   }).join('') + (solo ? `<button class="reset" data-reset title="Show all event types">↺ Show all</button>` : '');
 }
