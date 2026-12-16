@@ -5,6 +5,7 @@ const state = {
   lists: {},          // provider -> sessions[]
   current: null,      // session detail
   filters: { reference: true, user: true, assistant: true, thinking: false, tool: true, skill: true, subagent: true, command: true, system: true, compaction: true, error: true },
+  solo: null,        // kind shown exclusively, or null
   traceQuery: '',
   traceLimit: 400,
   showCacheReads: false,
@@ -276,7 +277,7 @@ function renderSession(d) {
 
     <div class="grid2">
       <div class="panel skills"><h2>★ Skills called</h2>${skillsTable(d)}</div>
-      <div class="panel refs"><h2>❏ References called</h2>${refsPanel(d)}</div>
+      <div class="panel refs"><h2>❏ References called</h2>${refsPanel(d)}${(d.references || []).length ? `<div class="rd-legend"><span class="rd full">● full</span> read the whole file <span class="rd partial">◐ partial</span> only some lines (head, sed -n, offset/limit…); the bar shows which part <span class="rd other">⌕ searched</span> grep/rg only. Hover a badge for the exact command.</div>` : ''}</div>
     </div>
     <div class="grid2">
       <div class="panel"><h2>Tokens per turn</h2>
@@ -299,7 +300,7 @@ function renderSession(d) {
 
     <div class="trace-head">
       <h2>Trace <span style="text-transform:none;letter-spacing:0;color:var(--faint)">· ${d.trace.length} events</span></h2>
-      <div class="filters" id="filters">${Object.entries(KIND).map(([k, v]) => `<button data-k="${k}" class="${state.filters[k] ? 'on' : ''}"><span class="dot" style="background:${v.color}"></span>${v.label} ${countKind(d.trace, k)}</button>`).join('')}</div>
+      <div class="filters" id="filters" role="toolbar" aria-label="Trace event types"></div>
       <input id="trace-q" type="search" placeholder="Filter trace…" value="${esc(state.traceQuery)}">
     </div>
     <div id="trace"></div>
@@ -307,10 +308,21 @@ function renderSession(d) {
 
   renderTurnChart(d);
   $('#cache-toggle').addEventListener('change', e => { state.showCacheReads = e.target.checked; renderTurnChart(d); });
+  renderFilters();
   $('#filters').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    state.filters[b.dataset.k] = !state.filters[b.dataset.k];
-    b.classList.toggle('on');
+    if (b.dataset.reset != null) {
+      state.solo = null;
+    } else if (b.dataset.only) {
+      const k = b.dataset.only;
+      state.solo = state.solo === k ? null : k;
+    } else if (b.dataset.k) {
+      const k = b.dataset.k;
+      if (state.solo) state.solo = state.solo === k ? null : k; // while soloing, a pill click moves the solo
+      else state.filters[k] = !state.filters[k];
+    }
+    state.traceLimit = 400;
+    renderFilters();
     renderTrace();
   });
   $('#trace-q').addEventListener('input', e => { state.traceQuery = e.target.value; renderTrace(); });
@@ -334,6 +346,23 @@ const KIND = {
 };
 const countKind = (trace, k) => trace.filter(e => e.kind === k).length || '';
 
+function renderFilters() {
+  const box = $('#filters');
+  if (!box) return;
+  const trace = state.current.trace;
+  const solo = state.solo;
+  box.classList.toggle('soloing', !!solo);
+  box.innerHTML = Object.entries(KIND).map(([k, v]) => {
+    const n = countKind(trace, k);
+    const on = solo ? solo === k : state.filters[k] !== false;
+    const cls = ['pill', on ? 'on' : 'off', solo === k ? 'solo' : '', !n ? 'zero' : ''].join(' ');
+    const stateLabel = solo === k ? 'showing only' : on ? 'shown' : 'hidden';
+    return `<span class="${cls}" style="--c:${v.color}">
+      <button class="tog" data-k="${k}" aria-pressed="${on}" title="${v.label}: ${stateLabel}${solo ? ' (click to show only this)' : ' (click to toggle)'}"><span class="ind" aria-hidden="true"></span>${v.label}${n ? ` <span class="cnt">${n}</span>` : ''}</button><button class="only" data-only="${k}" ${!n && solo !== k ? 'disabled' : ''} aria-pressed="${solo === k}" title="${solo === k ? 'Exit: show all types again' : `Show only ${v.label}`}">${solo === k ? '✕' : 'only'}</button>
+    </span>`;
+  }).join('') + (solo ? `<button class="reset" data-reset title="Show all event types">↺ Show all</button>` : '');
+}
+
 function skillsTable(d) {
   if (!d.skills.length) return `<div class="none">No skills were called in this session.</div>`;
   return `<table><thead><tr><th>#</th><th>Skill</th><th>How</th><th>Plugin</th><th class="n">Turn</th><th class="n">Time</th></tr></thead><tbody>
@@ -343,8 +372,36 @@ function skillsTable(d) {
     }).join('')}</tbody></table>`;
 }
 
+const READ_RANK = { full: 5, partial: 4, search: 3, listing: 2, meta: 1, unknown: 0 };
+const fmtRanges = rs => (rs || []).map(r => r.from === r.to ? `L${r.from}` : `L${r.from}–${r.to === Infinity || r.to == null ? 'end' : r.to}`).join(', ');
+
+// A badge saying how much of a reference file the agent actually saw.
+function readBadge(read, { compact = false } = {}) {
+  if (!read) return '';
+  const tip = [read.how && `via: ${read.how}`, read.ranges?.length && `lines: ${fmtRanges(read.ranges)}`, read.total != null && `file: ${read.total} lines (current copy on disk)`, read.note].filter(Boolean).join('\n');
+  const t = esc(tip);
+  switch (read.mode) {
+    case 'full':
+      return `<span class="rd full" title="${t}">● full${!compact && read.total ? ` · ${read.total} lines` : ''}</span>`;
+    case 'partial': {
+      const pct = read.coverage != null ? Math.round(read.coverage * 100) : null;
+      const bar = read.total && read.ranges?.length ? `<span class="cov" aria-hidden="true">${read.ranges.map(r => `<i style="left:${(r.from - 1) / read.total * 100}%;width:${Math.max(2, ((Math.min(r.to, read.total) - r.from + 1) / read.total) * 100)}%"></i>`).join('')}</span>` : '';
+      const what = read.bytes ? 'first bytes' : read.ranges?.length ? fmtRanges(read.ranges) : 'part';
+      return `<span class="rd partial" title="${t}">◐ partial${compact ? '' : ` · ${esc(what)}${read.total ? ` of ${read.total}` : ''}`}${pct != null ? ` · ${pct}%` : ''}${bar}${read.truncated ? ' · truncated' : ''}</span>`;
+    }
+    case 'search': return `<span class="rd other" title="${t}">⌕ searched</span>`;
+    case 'listing': return `<span class="rd other" title="${t}">▫ listed</span>`;
+    case 'meta': return `<span class="rd other" title="${t}">ⓘ inspected</span>`;
+    default: return `<span class="rd other" title="${t}">? unclear</span>`;
+  }
+}
+// Of several reads of one file, the one that saw the most.
+const bestRead = reads => reads.map(r => r.read).filter(Boolean).sort((a, b) => (READ_RANK[b.mode] - READ_RANK[a.mode]) || ((b.coverage || 0) - (a.coverage || 0)))[0];
+
 function refSummary(refs) {
   if (!refs?.length) return 'none read';
+  const full = refs.filter(r => r.read?.mode === 'full').length, part = refs.filter(r => r.read?.mode === 'partial').length;
+  if (full || part) return `<span style="color:var(--ok)">${full} full</span> · <span style="color:var(--warn)">${part} partial</span>`;
   const folders = new Set(refs.filter(r => r.folder !== '(root)').map(r => r.folder));
   const skills = new Set(refs.map(r => r.skill));
   return `${folders.size} folder${folders.size === 1 ? '' : 's'} · ${skills.size} skill${skills.size === 1 ? '' : 's'}`;
@@ -376,15 +433,23 @@ function refsPanel(d) {
       const turns = [...f.turns].sort((a, b) => a - b);
       if (folder !== '(root)') {
         const first = Object.values(f.files)[0].reads[0];
-        html += `<div class="rt-folder click" ${jumpAttr(first)} title="references/${esc(folder)}/"><span class="rt-ic">▸</span><span class="rt-name">${esc(folder)}/</span><span class="rt-n">${f.n}× · turn${turns.length > 1 ? 's' : ''} ${turns.join(', ')}</span></div>`;
+        html += `<div class="rt-folder click" ${jumpAttr(first)} title="references/${esc(folder)}/"><span class="rt-ic">▸</span><span class="rt-name">${esc(folder)}/</span>${folderReadSummary(f)}<span class="rt-n">${f.n}× · turn${turns.length > 1 ? 's' : ''} ${turns.join(', ')}</span></div>`;
       }
       for (const [file, fl] of Object.entries(f.files)) {
         const r = fl.reads[0];
-        html += `<div class="rt-file click ${folder === '(root)' ? 'root' : ''}" ${jumpAttr(r)} title="${esc(r.path)}"><span class="rt-ic">${fl.isDir ? '▫' : fl.isGlob ? '✱' : '·'}</span><span class="rt-name">${esc(file)}</span><span class="rt-n">${fl.n > 1 ? fl.n + '× · ' : ''}${esc([...new Set(fl.reads.map(x => x.via))].join(', '))} · t${fl.reads.map(x => x.turn).filter((v, i, a) => a.indexOf(v) === i).join(',')}</span></div>`;
+        html += `<div class="rt-file click ${folder === '(root)' ? 'root' : ''}" ${jumpAttr(r)} title="${esc(r.path)}"><span class="rt-ic">${fl.isDir ? '▫' : fl.isGlob ? '✱' : '·'}</span><span class="rt-name">${esc(file)}</span>${readBadge(bestRead(fl.reads), { compact: true })}<span class="rt-n">${fl.n > 1 ? fl.n + '× · ' : ''}${esc([...new Set(fl.reads.map(x => x.via))].join(', '))} · t${fl.reads.map(x => x.turn).filter((v, i, a) => a.indexOf(v) === i).join(',')}</span></div>`;
       }
     }
   }
   return html + '</div>';
+}
+
+function folderReadSummary(f) {
+  const files = Object.values(f.files).filter(x => !x.isDir);
+  if (!files.length) return '';
+  const best = files.map(x => bestRead(x.reads)?.mode);
+  const full = best.filter(m => m === 'full').length, part = best.filter(m => m === 'partial').length;
+  return `<span class="rt-sum">${full ? `<b class="ok">${full} full</b>` : ''}${full && part ? ' · ' : ''}${part ? `<b class="warn">${part} partial</b>` : ''}</span>`;
 }
 
 function overviewRefs(refs) {
@@ -445,7 +510,7 @@ function renderTurnChart(d) {
 /* ---------- trace ---------- */
 function visibleEvents() {
   const q = state.traceQuery.trim().toLowerCase();
-  return state.current.trace.filter(e => state.filters[e.kind] !== false && (!q || [e.text, e.name, JSON.stringify(e.input || ''), e.output].join(' ').toLowerCase().includes(q)));
+  return state.current.trace.filter(e => (state.solo ? e.kind === state.solo : state.filters[e.kind] !== false) && (!q || [e.text, e.name, JSON.stringify(e.input || ''), e.output].join(' ').toLowerCase().includes(q)));
 }
 
 function renderTrace() {
@@ -463,9 +528,12 @@ function renderTrace() {
     }
     html += eventHtml(e);
   }
-  if (!events.length) html = '<div class="empty">No events match these filters.</div>';
+  if (!events.length) html = state.solo
+    ? `<div class="empty">No ${esc(KIND[state.solo].label)} events in this session. <button class="ghost" id="solo-reset">Show all</button></div>`
+    : '<div class="empty">No events match these filters.</div>';
   if (events.length > shown.length) html += `<div class="more"><button id="more">Show ${Math.min(400, events.length - shown.length)} more (${events.length - shown.length} hidden)</button></div>`;
   box.innerHTML = html;
+  $('#solo-reset')?.addEventListener('click', () => { state.solo = null; renderFilters(); renderTrace(); });
   $('#more')?.addEventListener('click', () => { state.traceLimit += 400; renderTrace(); });
   wireEvents(box, d.trace);
 }
@@ -490,7 +558,7 @@ function eventHtml(e, scope = '') {
     const sub = state.current?.subagents?.find(a => a.toolUseId && a.toolUseId === e.id);
     return `<div class="ev ${e.kind}" data-ev="${key}"><div class="ic">${k.icon}</div><div class="body">
       <div class="hd toolline" data-toggle="${key}">${label}<span class="nm">${esc(e.name)}</span>${e.isError ? '<span class="badge-err">error</span>' : ''}<span class="summary">${esc(e.kind === 'tool' || e.kind === 'reference' ? toolSummary(e) : e.text || toolSummary(e))}</span>${time}</div>
-      ${e.refs?.length ? `<div class="reftags">${e.refs.map(r => `<span class="chip ref" title="${esc(r.path)}">❏ ${esc(r.skill)} › ${r.folder === '(root)' ? '' : esc(r.folder) + ' › '}${esc(r.isDir ? (r.file === '/' ? '(folder listing)' : r.file + '/') : r.file)}</span>`).join('')}</div>` : ''}
+      ${e.refs?.length ? `<div class="reftags">${e.refs.map(r => `<span class="reftag"><span class="chip ref" title="${esc(r.path)}">❏ ${esc(r.skill)} › ${r.folder === '(root)' ? '' : esc(r.folder) + ' › '}${esc(r.isDir ? (r.file === '/' ? '(folder)' : r.file + '/') : r.file)}</span>${readBadge(r.read)}</span>`).join('')}</div>` : ''}
       ${sub ? `<div style="font-size:12px;margin-top:3px"><button class="ghost" style="padding:1px 8px;font-size:11.5px" data-subtrace-open="${state.current.subagents.indexOf(sub)}">⑂ view subagent trace · ${fmtNum(sub.tokens.total)} tok · ${sub.toolCalls} tools</button></div>` : ''}
       <div class="tooldetail" data-detail="${key}" hidden></div></div></div>`;
   }
@@ -535,7 +603,8 @@ function wireEvents(box, events, scope = '') {
 function jumpTo(idx) {
   const e = state.current.trace[idx];
   if (!e) return;
-  if (state.filters[e.kind] === false) { state.filters[e.kind] = true; renderSession(state.current); }
+  if (state.solo && state.solo !== e.kind) { state.solo = null; renderFilters(); }
+  if (state.filters[e.kind] === false) { state.filters[e.kind] = true; renderFilters(); }
   if (state.traceQuery) { state.traceQuery = ''; $('#trace-q').value = ''; }
   const pos = visibleEvents().indexOf(e);
   if (pos >= state.traceLimit) state.traceLimit = pos + 50;

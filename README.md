@@ -25,7 +25,8 @@ Then open http://localhost:4321.
 - Tools called, plugins used, MCP servers and connectors, slash commands
 - Tokens-per-turn chart (click a bar to jump to that turn)
 - Subagents (Claude) and sub-threads such as auto-review and spawned agents (Codex), with their own traces
-- A full **trace timeline**: user prompts, assistant messages, thinking, tool calls with input and output, skill loads, reference reads, compactions and errors. You can filter it by event type and search it
+- **Full vs partial reads** of each reference file: `● full`, `◐ partial` (with the line range, % of the file, and a bar showing which part was read), `⌕ searched`, `▫ listed`
+- A full **trace timeline**: user prompts, assistant messages, thinking, tool calls with input and output, skill loads, reference reads, compactions and errors. Toggle each event type on or off, click **only** on a pill to show just that type (for example only Skills or only References), or search the trace
 
 **Overview** (for each agent): totals, tokens per day, skill usage across sessions, reference folders read, plugins, top tools, MCP servers, tokens by model, and projects.
 
@@ -45,6 +46,8 @@ The two agents log skills differently, so some of this is inferred:
 - **Claude Code skills**: the model's `Skill` tool calls, plus skills you invoke with a slash command. The plugin comes from the `plugin:skill` name or from `mcp__plugin_<name>_…` tool names.
 - **Codex skills**: Codex has no skill tool, so a skill counts as used when the agent reads its `SKILL.md`. The plugin comes from the path (`~/.codex/plugins/cache/<marketplace>/<plugin>/…`).
 - **References**: any tool call (Read, Bash, Grep, Glob, or a Codex shell command) whose input mentions `…/skills/<skill>/references/…`. `..` segments are resolved and shell brace lists like `{a,b}.md` are expanded.
+
+**Full vs partial reads**: each reference read is judged from the command that touched the file. `cat` (and Claude's `Read` with no `offset`/`limit`) counts as full. `head -N`, `tail`, `sed -n 'a,bp'`, `awk 'NR…'`, `cat … | head`, and `Read` with `offset`/`limit` count as partial. Claude Code's notice for a long file it cut off ("showing lines 1–1105 of 1393") also counts as partial. `grep`/`rg` counts as a search, `ls`/`find` as a listing. Line ranges are compared with the file's current line count on disk, so `head -200` on a 150-line file correctly shows as full. If the plugin has been updated since the session, the file on disk may differ from the one the agent read.
 
 Limitations:
 - If the agent `cd`s into a skill folder and then reads a relative path, the read isn't detected.
