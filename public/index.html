@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Trace</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#/">
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 15 L7 6 L11 12 L14 8 L18 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    Agent Trace
+  </a>
+  <nav class="provider-switch" role="tablist" aria-label="Agent">
+    <button role="tab" data-provider="claude">Claude Code <span class="count" id="count-claude"></span></button>
+    <button role="tab" data-provider="codex">Codex <span class="count" id="count-codex"></span></button>
+  </nav>
+  <div class="topbar-right">
+    <button class="ghost" id="refresh" title="Re-scan session files">↻ Refresh</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-controls">
+      <input id="search" type="search" placeholder="Search title, prompt, project, skill…" autocomplete="off">
+      <div class="row">
+        <select id="sort" aria-label="Sort">
+          <option value="recent">Newest first</option>
+          <option value="tokens">Most tokens</option>
+          <option value="turns">Most turns</option>
+          <option value="tools">Most tool calls</option>
+          <option value="skills">Most skills</option>
+        </select>
+        <label class="chk"><input type="checkbox" id="only-skills"> Used skills</label>
+        <label class="chk codex-only"><input type="checkbox" id="show-threads"> Sub-threads</label>
+      </div>
+    </div>
+    <button class="overview-link" id="overview-link">▦ Overview of all sessions</button>
+    <div id="session-list" class="session-list" aria-live="polite"></div>
+  </aside>
+  <main id="main" class="main"></main>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

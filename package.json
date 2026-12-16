@@ -1,0 +1,8 @@
+{
+  "name": "agent-trace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local viewer for Claude Code and Codex session traces",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=22.15" }
+}
