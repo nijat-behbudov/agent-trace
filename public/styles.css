@@ -132,7 +132,9 @@ tr.click { cursor: pointer; } tr.click:hover td { background: var(--bg-3); }
 .pill .tog { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 9px; }
 .pill .cnt { font-variant-numeric: tabular-nums; opacity: .8; }
 .pill .ind { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; box-sizing: border-box; }
-.pill .only { padding: 2px 8px; border-left: 1px solid var(--line); color: var(--faint); font-size: 11px; letter-spacing: .2px; }
+.pill .only { display: inline-flex; align-items: center; justify-content: center; padding: 0 7px; border-left: 1px solid var(--line); color: var(--faint); font-size: 11px; }
+.pill .only svg { display: block; }
+.pill.on .only { color: var(--muted); }
 .pill .only:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--c) 22%, transparent); }
 .pill .only:disabled { cursor: default; opacity: .35; }
 /* on: filled dot, tinted border */

@@ -26,7 +26,7 @@ Then open http://localhost:4321.
 - Tokens-per-turn chart (click a bar to jump to that turn)
 - Subagents (Claude) and sub-threads such as auto-review and spawned agents (Codex), with their own traces
 - **Full vs partial reads** of each reference file: `● full`, `◐ partial` (with the line range, % of the file, and a bar showing which part was read), `⌕ searched`, `▫ listed`
-- A full **trace timeline**: user prompts, assistant messages, thinking, tool calls with input and output, skill loads, reference reads, compactions and errors. Toggle each event type on or off, click **only** on a pill to show just that type (for example only Skills or only References), or search the trace
+- A full **trace timeline**: user prompts, assistant messages, thinking, tool calls with input and output, skill loads, reference reads, compactions and errors. Toggle each event type on or off, click the funnel icon on a pill to show just that type (for example only Skills or only References), or search the trace
 
 **Overview** (for each agent): totals, tokens per day, skill usage across sessions, reference folders read, plugins, top tools, MCP servers, tokens by model, and projects.
 
