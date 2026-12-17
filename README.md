@@ -16,6 +16,31 @@ npm start            # or: node server.js --port 4321
 
 Then open http://localhost:4321.
 
+### Keep it running (macOS)
+
+To start it at login and restart it if it crashes, install a launchd agent. It only listens on `127.0.0.1` and uses ~50 MB of RAM when idle.
+
+```bash
+cd agent-trace && mkdir -p logs
+cat > ~/Library/LaunchAgents/com.$USER.agent-trace.plist <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.$USER.agent-trace</string>
+  <key>ProgramArguments</key><array><string>$(which node)</string><string>$PWD/server.js</string></array>
+  <key>WorkingDirectory</key><string>$PWD</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>StandardOutPath</key><string>$PWD/logs/server.log</string>
+  <key>StandardErrorPath</key><string>$PWD/logs/server.err.log</string>
+</dict></plist>
+EOF
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.$USER.agent-trace.plist
+```
+
+- Restart after `git pull`: `launchctl kickstart -k gui/$(id -u)/com.$USER.agent-trace`
+- Stop and remove: `launchctl bootout gui/$(id -u)/com.$USER.agent-trace && rm ~/Library/LaunchAgents/com.$USER.agent-trace.plist`
+
 ## What you get
 
 **Per session**
