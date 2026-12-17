@@ -189,6 +189,10 @@ tr.click { cursor: pointer; } tr.click:hover td { background: var(--bg-3); }
 .toolline .summary { color: var(--muted); font-family: var(--mono); font-size: 11.5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .toolline .badge-err { color: var(--err); font-size: 11px; font-weight: 600; }
 .tooldetail { margin-top: 6px; display: grid; gap: 6px; }
+.tooldetail[hidden] { display: none; }
+.toolline .chev { flex-shrink: 0; display: inline-block; width: 12px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1; transition: transform .12s; }
+.toolline.open .chev { transform: rotate(90deg); color: var(--text); }
+.toolline:hover .nm { text-decoration: underline; text-decoration-color: var(--faint); }
 pre { margin: 0; background: var(--bg-2); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; overflow: auto; max-height: 420px; font: 11.5px/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; }
 .lbl { font-size: 10.5px; text-transform: uppercase; color: var(--faint); letter-spacing: .5px; }
 .more { margin: 14px 0; text-align: center; }

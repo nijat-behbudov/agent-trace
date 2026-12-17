@@ -559,7 +559,7 @@ function eventHtml(e, scope = '') {
     const label = e.kind === 'tool' || e.kind === 'reference' ? '' : `<span style="color:${k.color}">${e.kind === 'skill' ? 'skill' : 'subagent'}</span>`;
     const sub = state.current?.subagents?.find(a => a.toolUseId && a.toolUseId === e.id);
     return `<div class="ev ${e.kind}" data-ev="${key}"><div class="ic">${k.icon}</div><div class="body">
-      <div class="hd toolline" data-toggle="${key}">${label}<span class="nm">${esc(e.name)}</span>${e.isError ? '<span class="badge-err">error</span>' : ''}<span class="summary">${esc(e.kind === 'tool' || e.kind === 'reference' ? toolSummary(e) : e.text || toolSummary(e))}</span>${time}</div>
+      <div class="hd toolline" data-toggle="${key}" role="button" aria-expanded="false" title="Click to show/hide input and output"><span class="chev" aria-hidden="true">▸</span>${label}<span class="nm">${esc(e.name)}</span>${e.isError ? '<span class="badge-err">error</span>' : ''}<span class="summary">${esc(e.kind === 'tool' || e.kind === 'reference' ? toolSummary(e) : e.text || toolSummary(e))}</span>${time}</div>
       ${e.refs?.length ? `<div class="reftags">${e.refs.map(r => `<span class="reftag"><span class="chip ref" title="${esc(r.path)}">❏ ${esc(r.skill)} › ${r.folder === '(root)' ? '' : esc(r.folder) + ' › '}${esc(r.isDir ? (r.file === '/' ? '(folder)' : r.file + '/') : r.file)}</span>${readBadge(r.read)}</span>`).join('')}</div>` : ''}
       ${sub ? `<div style="font-size:12px;margin-top:3px"><button class="ghost" style="padding:1px 8px;font-size:11.5px" data-subtrace-open="${state.current.subagents.indexOf(sub)}">⑂ view subagent trace · ${fmtNum(sub.tokens.total)} tok · ${sub.toolCalls} tools</button></div>` : ''}
       <div class="tooldetail" data-detail="${key}" hidden></div></div></div>`;
@@ -588,6 +588,8 @@ function wireEvents(box, events, scope = '') {
         det.dataset.done = 1;
       }
       det.hidden = !det.hidden;
+      t.classList.toggle('open', !det.hidden);
+      t.setAttribute('aria-expanded', String(!det.hidden));
       return;
     }
     const x = ev.target.closest('[data-expand]');
